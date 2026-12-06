@@ -236,6 +236,40 @@ export function summarizeMonth(month: MonthKey, records: TicketRecord[], schedul
   };
 }
 
+// ─── Dias com marcações faltando ───────────────────────────────────────────────
+
+export interface MissingMarksDay {
+  date: DayKey;
+  count: number;
+  /** Explicação curta para o usuário. */
+  reason: string;
+}
+
+/**
+ * Dias COM tickets em que, pelas marcações, falta alguma batida: só 1 registro, número
+ * ímpar, período sem encerramento, saída sem entrada, ou o dia terminando no início do
+ * intervalo. Dias sem nenhum ticket não entram (folga ou ausência são tratadas à parte),
+ * e o dia de hoje e os futuros também não (o turno pode estar em andamento).
+ */
+export function daysWithMissingMarks(month: MonthKey, records: TicketRecord[], schedule: WorkSchedule = STANDARD_SCHEDULE, today?: DayKey): MissingMarksDay[] {
+  const out: MissingMarksDay[] = [];
+  for (const [day, list] of groupByWorkday(records)) {
+    if (monthOf(day) !== month || (today && day >= today)) continue;
+    const s = summarizeDay(day, list, schedule);
+    const n = s.marks.length;
+    if (!n) continue;
+    const last = s.marks[n - 1];
+    const issue = s.issues.find((i) => i.kind === 'openPeriod' || i.kind === 'endWithoutStart' || i.kind === 'consecutiveStarts');
+    let reason: string | undefined;
+    if (n === 1) reason = `só 1 marcação (${last.time} ${MARK_LABEL[last.type].toLowerCase()})`;
+    else if (n % 2 === 1) reason = `${n} marcações (número ímpar)`;
+    else if (last.type === 'inicioIntervalo') reason = `termina no início do intervalo (${last.time}): faltam retorno e saída`;
+    else if (issue) reason = issueMessage(issue);
+    if (reason) out.push({ date: day, count: n, reason });
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
 // ─── CSV (Excel/Numbers em português: `;`, UTF-8 com BOM) ──────────────────────
 
 function csvEscape(v: string): string {

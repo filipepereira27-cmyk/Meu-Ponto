@@ -141,6 +141,10 @@ test('fluxo completo do portal', async ({ page, context }) => {
   await test.step('calendário e dia', async () => {
     await page.getByRole('link', { name: 'Calendário' }).click();
     await goToMonth(page, 10, 2026);
+    // 22/10 tem entrada e início de intervalo: faltam retorno e saída.
+    await expect(page.getByText('1 dia com marcações faltando em outubro')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Qui 22\/10 — termina no início do intervalo \(12:03\)/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^22 de outubro, 2 ticket.*faltam marcações$/ })).toBeVisible();
     await page.screenshot({ path: `${shots}/08-calendario.png` });
     await page.getByRole('link', { name: /^22 de outubro, 2 ticket/ }).click();
     await expect(page.getByText('Resumo da jornada')).toBeVisible();

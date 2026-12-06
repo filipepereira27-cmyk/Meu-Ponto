@@ -50,3 +50,32 @@ describe('escala 6x2 (Letra B)', () => {
     expect(scheduleDescription(schedule, '2026-11-02')).toContain('06:00–14:35');
   });
 });
+
+import { daysWithMissingMarks } from '../src/core/workday';
+
+describe('dias com marcações faltando', () => {
+  const records = [
+    // completo
+    rec('2026-11-02', '06:00', 'entrada'), rec('2026-11-02', '10:00', 'inicioIntervalo'), rec('2026-11-02', '11:00', 'fimIntervalo'), rec('2026-11-02', '14:35', 'saida'),
+    // só 1
+    rec('2026-11-03', '06:01', 'entrada'),
+    // 3 marcações
+    rec('2026-11-04', '06:00', 'entrada'), rec('2026-11-04', '10:00', 'inicioIntervalo'), rec('2026-11-04', '11:00', 'fimIntervalo'),
+    // termina no início do intervalo
+    rec('2026-11-05', '06:00', 'entrada'), rec('2026-11-05', '10:00', 'inicioIntervalo'),
+    // entrada e saída sem intervalo: completo
+    rec('2026-11-08', '06:00', 'entrada'), rec('2026-11-08', '14:35', 'saida'),
+    // hoje com só a entrada: não marca
+    rec('2026-11-20', '06:00', 'entrada'),
+  ];
+  it('aponta só os dias incompletos, com o motivo', () => {
+    const m = daysWithMissingMarks('2026-11', records, schedule, '2026-11-20');
+    expect(m.map((d) => d.date)).toEqual(['2026-11-03', '2026-11-04', '2026-11-05']);
+    expect(m[0].reason).toBe('só 1 marcação (06:01 entrada)');
+    expect(m[1].reason).toContain('ímpar');
+    expect(m[2].reason).toContain('faltam retorno e saída');
+  });
+  it('dias de folga sem ticket não aparecem; outro mês não aparece', () => {
+    expect(daysWithMissingMarks('2026-10', records, schedule, '2026-11-20')).toEqual([]);
+  });
+});

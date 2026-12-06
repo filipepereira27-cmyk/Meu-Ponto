@@ -3,7 +3,7 @@ import {
   WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, addMonths, brDate, capitalize, daysOfMonth, formatDuration, hhmm, monthName, monthOf, parseDay, today, weekday,
 } from '../../core/calendar';
 import { chronological, needsReview, workdayOf, type TicketRecord } from '../../core/types';
-import { balanceOf, isEstimate, issueMessage, planFor, rotationFor, summarizeDay, type WorkdaySummary } from '../../core/workday';
+import { balanceOf, daysWithMissingMarks, isEstimate, issueMessage, planFor, rotationFor, summarizeDay, type WorkdaySummary } from '../../core/workday';
 import { Card, Icon, MarkBadge, Notice, Page, Section, TicketRow } from '../components';
 import { useStore } from '../store';
 
@@ -19,6 +19,8 @@ export function CalendarScreen() {
   const days = daysOfMonth(month);
   const blanks = weekday(days[0]);
   const withTickets = days.filter((d) => byDay.has(d));
+  const missing = useMemo(() => daysWithMissingMarks(month, tickets, settings.schedule, t), [month, tickets, settings.schedule, t]);
+  const missingSet = new Set(missing.map((m) => m.date));
   const undated = tickets.filter((r) => !r.recordDate).length;
   let touchX = 0;
 
@@ -33,6 +35,18 @@ export function CalendarScreen() {
         <button className="icon-button" aria-label="Próximo mês" onClick={() => setMonth(addMonths(month, 1))}><Icon name="chevron" /></button>
       </div>
 
+      {missing.length > 0 && (
+        <div className="notice notice-warn missing-summary" role="status">
+          <div className="stack-tight grow">
+            <b>{missing.length} {missing.length === 1 ? 'dia' : 'dias'} com marcações faltando em {monthName(month).split(' ')[0]}</b>
+            {missing.map((m) => (
+              <a key={m.date} className="missing-link" href={`#/dia/${m.date}`}>
+                <b>{WEEKDAY_SHORT[weekday(m.date)]} {m.date.slice(8)}/{m.date.slice(5, 7)}</b> — {m.reason}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="calendar card" onTouchStart={(e) => { touchX = e.touches[0].clientX; }}
         onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - touchX; if (Math.abs(dx) > 50) setMonth(addMonths(month, dx < 0 ? 1 : -1)); }}>
         {WEEKDAY_SHORT.map((w) => <span key={w} className="cal-head" aria-hidden="true">{w}</span>)}
@@ -42,8 +56,9 @@ export function CalendarScreen() {
           const pending = list.filter(needsReview).length;
           const off = planFor(settings.schedule, d).off;
           const { day } = parseDay(d);
-          const label = `${day} de ${monthName(month).split(' ')[0]}${off ? ', folga' : ''}${list.length ? `, ${list.length} ticket(s)${pending ? `, ${pending} para revisar` : ''}` : ', sem tickets'}`;
-          const cls = `cal-day${list.length ? ' has' : ''}${off ? ' off' : ''}${d === t ? ' today' : ''}`;
+          const incomplete = missingSet.has(d);
+          const label = `${day} de ${monthName(month).split(' ')[0]}${off ? ', folga' : ''}${list.length ? `, ${list.length} ticket(s)${pending ? `, ${pending} para revisar` : ''}` : ', sem tickets'}${incomplete ? ', faltam marcações' : ''}`;
+          const cls = `cal-day${list.length ? ' has' : ''}${off ? ' off' : ''}${incomplete ? ' missing' : ''}${d === t ? ' today' : ''}`;
           return (
             <a key={d} className={cls} href={`#/dia/${d}`} aria-label={label}>
               <span>{day}</span>
@@ -53,7 +68,7 @@ export function CalendarScreen() {
           );
         })}
       </div>
-      <p className="legend small muted"><span className="dot" /> Com tickets &nbsp; <span className="off-dot" /> Folga prevista &nbsp; <span className="tint-orange">!</span> Precisa de revisão</p>
+      <p className="legend small muted"><span className="dot" /> Com tickets &nbsp; <span className="off-dot" /> Folga prevista &nbsp; <span className="missing-dot" /> Faltam marcações &nbsp; <span className="tint-orange">!</span> Precisa de revisão</p>
       <OffDaysCard month={month} />
 
       {withTickets.length > 0 && (

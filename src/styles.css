@@ -302,3 +302,10 @@ progress { width: 220px; accent-color: var(--accent); }
 .off-tag { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: var(--green); }
 .off-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(135deg, var(--muted), var(--muted) 2px, transparent 2px, transparent 4px); vertical-align: middle; }
 .notice-off { background: color-mix(in srgb, var(--green) 14%, transparent); }
+
+/* Dias com marcações faltando */
+.cal-day.missing { outline: 2.5px solid var(--orange); outline-offset: -2px; }
+.cal-day.missing.today { outline-color: var(--accent); }
+.missing-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 2px solid var(--orange); vertical-align: middle; }
+.missing-link { color: var(--text); padding: 6px 0; min-height: 36px; display: block; font-size: 15px; }
+.missing-link b { color: var(--orange); }
