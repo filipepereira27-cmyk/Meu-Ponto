@@ -3,7 +3,7 @@ import {
   WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, addMonths, brDate, capitalize, daysOfMonth, formatDuration, hhmm, monthName, monthOf, parseDay, today, weekday,
 } from '../../core/calendar';
 import { chronological, needsReview, workdayOf, type TicketRecord } from '../../core/types';
-import { balanceOf, daysWithMissingMarks, isEstimate, issueMessage, planFor, rotationFor, summarizeDay, type WorkdaySummary } from '../../core/workday';
+import { balanceOf, daysWithMissingMarks, monthsWithMissingMarks, isEstimate, issueMessage, planFor, rotationFor, summarizeDay, type WorkdaySummary } from '../../core/workday';
 import { Card, Icon, MarkBadge, Notice, Page, Section, TicketRow } from '../components';
 import { useStore } from '../store';
 
@@ -30,7 +30,13 @@ export function CalendarScreen() {
         <button className="icon-button" aria-label="Mês anterior" onClick={() => setMonth(addMonths(month, -1))}><Icon name="back" /></button>
         <div className="grow center-text">
           <h2 className="month-title">{capitalize(monthName(month))}</h2>
-          {month !== monthOf(t) && <button className="link small" onClick={() => setMonth(monthOf(t))}>Ir para hoje</button>}
+          <div className="month-jump">
+            <label className="small muted">Ir para
+              <input type="month" className="input month-input" value={month} aria-label="Ir para mês e ano"
+                onChange={(e) => { if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonth(e.target.value); }} />
+            </label>
+            {month !== monthOf(t) && <button className="link small" onClick={() => setMonth(monthOf(t))}>Hoje</button>}
+          </div>
         </div>
         <button className="icon-button" aria-label="Próximo mês" onClick={() => setMonth(addMonths(month, 1))}><Icon name="chevron" /></button>
       </div>
@@ -70,6 +76,7 @@ export function CalendarScreen() {
       </div>
       <p className="legend small muted"><span className="dot" /> Com tickets &nbsp; <span className="off-dot" /> Folga prevista &nbsp; <span className="missing-dot" /> Faltam marcações &nbsp; <span className="tint-orange">!</span> Precisa de revisão</p>
       <OffDaysCard month={month} />
+      <AllMissingCard current={month} onPick={(m) => { setMonth(m); window.scrollTo(0, 0); }} />
 
       {withTickets.length > 0 && (
         <Card title={`Dias com tickets em ${monthName(month)}`}>
@@ -165,6 +172,40 @@ function OffDaysCard({ month }: { month: string }) {
     <Card title={`Folgas em ${monthName(month)}`} icon="calendar">
       <p className="mono">{days.map((d) => `${WEEKDAY_SHORT[weekday(d)]} ${d.slice(8)}`).join(' · ')}</p>
       <p className="small muted">{rotation ? `Escala ${rotation.label}, ${rotation.start}–${rotation.end}.` : 'Pela jornada semanal configurada.'} <a href="#/ajustes/jornada">Alterar</a></p>
+    </Card>
+  );
+}
+
+/** Todos os meses e anos com dias de marcações faltando; tocar leva ao mês. */
+function AllMissingCard({ current, onPick }: { current: string; onPick: (month: string) => void }) {
+  const { tickets, settings } = useStore();
+  const t = today();
+  const months = useMemo(() => monthsWithMissingMarks(tickets, settings.schedule, t), [tickets, settings.schedule, t]);
+  const total = months.reduce((n, m) => n + m.days.length, 0);
+  if (!tickets.length) return null;
+  const years = [...new Set(months.map((m) => m.month.slice(0, 4)))];
+  return (
+    <Card title="Marcações faltando em todo o arquivo" icon="alert">
+      {total === 0 ? (
+        <p className="tint-green">Nenhum dia com marcações faltando em nenhum mês. ✓</p>
+      ) : (
+        <>
+          <p className="small muted">{total} {total === 1 ? 'dia' : 'dias'} em {months.length} {months.length === 1 ? 'mês' : 'meses'}. Toque num mês para vê-lo no calendário.</p>
+          {years.map((y) => (
+            <div key={y} className="stack-tight">
+              <b>{y}</b>
+              {months.filter((m) => m.month.startsWith(y)).map((m) => (
+                <button key={m.month} className={`row link-row missing-month${m.month === current ? ' current' : ''}`} onClick={() => onPick(m.month)}
+                  aria-label={`${monthName(m.month)}: ${m.days.length} dia(s) com marcações faltando`}>
+                  <span className="grow">{capitalize(monthName(m.month).split(' ')[0])}</span>
+                  <span className="small">{m.days.length === 1 ? 'dia' : 'dias'} {m.days.map((d) => d.date.slice(8)).join(', ')}</span>
+                  <span className="count-warn">{m.days.length}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </>
+      )}
     </Card>
   );
 }

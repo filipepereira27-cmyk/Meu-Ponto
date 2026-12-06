@@ -309,3 +309,11 @@ progress { width: 220px; accent-color: var(--accent); }
 .missing-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 2px solid var(--orange); vertical-align: middle; }
 .missing-link { color: var(--text); padding: 6px 0; min-height: 36px; display: block; font-size: 15px; }
 .missing-link b { color: var(--orange); }
+
+.month-jump { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 4px; }
+.month-jump label { display: inline-flex; align-items: center; gap: 6px; }
+.month-input { width: auto; min-height: 36px; padding: 4px 8px; font-size: 15px; }
+.missing-month { padding: 8px 0; min-height: 44px; }
+.missing-month.current { font-weight: 600; }
+.count-warn { font-size: 12px; font-weight: 700; color: #fff; background: var(--orange); border-radius: 8px; padding: 0 7px; }
+@media (prefers-color-scheme: dark) { .count-warn { color: #2a1600; } }

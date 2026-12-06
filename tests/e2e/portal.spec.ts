@@ -146,6 +146,13 @@ test('fluxo completo do portal', async ({ page, context }) => {
     await expect(page.getByRole('link', { name: /Qui 22\/10 — termina no início do intervalo \(12:03\)/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /^22 de outubro, 2 ticket.*faltam marcações$/ })).toBeVisible();
     await page.screenshot({ path: `${shots}/08-calendario.png` });
+    // Resumo de todo o arquivo e salto direto para outro mês/ano.
+    await expect(page.getByText('Marcações faltando em todo o arquivo')).toBeVisible();
+    await page.getByLabel('Ir para mês e ano').fill('2025-03');
+    await expect(page.getByRole('heading', { name: 'Março de 2025', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^outubro de 2026: 1 dia/ }).click();
+    await expect(page.getByRole('heading', { name: 'Outubro de 2026', exact: true })).toBeVisible();
+    await page.locator('.card', { hasText: 'Marcações faltando em todo o arquivo' }).screenshot({ path: `${shots}/17-todo-arquivo.png` });
     await page.getByRole('link', { name: /^22 de outubro, 2 ticket/ }).click();
     await expect(page.getByText('Resumo da jornada')).toBeVisible();
     await expect(page.getByText('+3h56')).toBeVisible(); // 08:07 → 12:03

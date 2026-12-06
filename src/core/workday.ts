@@ -250,11 +250,12 @@ export interface MissingMarksDay {
  * ímpar, período sem encerramento, saída sem entrada, ou o dia terminando no início do
  * intervalo. Dias sem nenhum ticket não entram (folga ou ausência são tratadas à parte),
  * e o dia de hoje e os futuros também não (o turno pode estar em andamento).
+ * Sem `month`, considera todo o arquivo (todos os meses e anos).
  */
-export function daysWithMissingMarks(month: MonthKey, records: TicketRecord[], schedule: WorkSchedule = STANDARD_SCHEDULE, today?: DayKey): MissingMarksDay[] {
+export function daysWithMissingMarks(month: MonthKey | undefined, records: TicketRecord[], schedule: WorkSchedule = STANDARD_SCHEDULE, today?: DayKey): MissingMarksDay[] {
   const out: MissingMarksDay[] = [];
   for (const [day, list] of groupByWorkday(records)) {
-    if (monthOf(day) !== month || (today && day >= today)) continue;
+    if ((month && monthOf(day) !== month) || (today && day >= today)) continue;
     const s = summarizeDay(day, list, schedule);
     const n = s.marks.length;
     if (!n) continue;
@@ -268,6 +269,16 @@ export function daysWithMissingMarks(month: MonthKey, records: TicketRecord[], s
     if (reason) out.push({ date: day, count: n, reason });
   }
   return out.sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
+/** Meses (de todos os anos) com dias de marcações faltando, do mais recente ao mais antigo. */
+export function monthsWithMissingMarks(records: TicketRecord[], schedule: WorkSchedule = STANDARD_SCHEDULE, today?: DayKey): { month: MonthKey; days: MissingMarksDay[] }[] {
+  const byMonth = new Map<MonthKey, MissingMarksDay[]>();
+  for (const d of daysWithMissingMarks(undefined, records, schedule, today)) {
+    const m = monthOf(d.date);
+    byMonth.set(m, [...(byMonth.get(m) ?? []), d]);
+  }
+  return [...byMonth.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([month, days]) => ({ month, days }));
 }
 
 // ─── CSV (Excel/Numbers em português: `;`, UTF-8 com BOM) ──────────────────────

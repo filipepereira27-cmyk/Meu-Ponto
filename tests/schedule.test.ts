@@ -79,3 +79,18 @@ describe('dias com marcações faltando', () => {
     expect(daysWithMissingMarks('2026-10', records, schedule, '2026-11-20')).toEqual([]);
   });
 });
+
+import { monthsWithMissingMarks } from '../src/core/workday';
+
+describe('marcações faltando em todo o arquivo', () => {
+  it('agrupa por mês e ano, do mais recente ao mais antigo', () => {
+    const records = [
+      rec('2025-03-10', '08:00', 'entrada'),
+      rec('2025-12-01', '08:00', 'entrada'), rec('2025-12-02', '08:00', 'entrada'),
+      rec('2026-11-03', '06:01', 'entrada'),
+      rec('2026-11-04', '06:00', 'entrada'), rec('2026-11-04', '14:35', 'saida'),
+    ];
+    const months = monthsWithMissingMarks(records, schedule, '2026-12-06');
+    expect(months.map((m) => [m.month, m.days.length])).toEqual([['2026-11', 1], ['2025-12', 2], ['2025-03', 1]]);
+  });
+});
