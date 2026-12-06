@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { warmUpOCR } from '../services/ocr';
+import { prepareOfflineOCR, warmUpOCR } from '../services/ocr';
 import { enrollLock, lockSupported, verifyOwner } from '../services/lock';
 import { Icon, Modal } from './components';
 import { useRoute } from './router';
@@ -37,11 +37,18 @@ export function App({ updateAvailable, onUpdate }: { updateAvailable: boolean; o
     return () => document.removeEventListener('visibilitychange', on);
   }, [settings.lockEnabled, settings.credentialId]);
 
-  // Deixa o OCR pronto (e guardado para uso sem internet) logo após abrir.
+  // Deixa o OCR pronto e guardado para uso sem internet: ao abrir e também quando o
+  // modo offline é ativado no meio do uso (na primeira visita isso acontece depois).
   useEffect(() => {
-    if (!ready || !navigator.onLine) return;
-    const t = setTimeout(warmUpOCR, 2500);
-    return () => clearTimeout(t);
+    if (!ready) return;
+    const prepare = () => { if (navigator.onLine) { warmUpOCR(); void prepareOfflineOCR(); } };
+    prepare();
+    navigator.serviceWorker?.addEventListener('controllerchange', prepare);
+    window.addEventListener('online', prepare);
+    return () => {
+      navigator.serviceWorker?.removeEventListener('controllerchange', prepare);
+      window.removeEventListener('online', prepare);
+    };
   }, [ready]);
 
   // Botões "Fotografar" / "Importar" de qualquer tela abrem os seletores diretamente.

@@ -1,4 +1,5 @@
 import { createWorker, OEM, PSM, type Worker } from 'tesseract.js';
+import { relaxedSimd, simd } from 'wasm-feature-detect';
 import { grayToRGBA, toGray, type Gray } from '../core/imageOps';
 import { linesFromBlocks } from '../core/ocrLines';
 import { readTicket, type ReadResult } from '../core/ocrPipeline';
@@ -10,6 +11,8 @@ import type { OCRLine } from '../core/types';
  */
 
 const base = import.meta.env.BASE_URL;
+/** Mesmo nome do cache de execução configurado no service worker (vite.config.ts). */
+const OCR_CACHE = 'ocr-v1';
 let workerPromise: Promise<Worker> | undefined;
 
 function getWorker(): Promise<Worker> {
@@ -27,9 +30,52 @@ function getWorker(): Promise<Worker> {
   return workerPromise;
 }
 
-/** Carrega o OCR em segundo plano (deixa pronto para uso sem internet). */
+/** Carrega o OCR em segundo plano (deixa pronto para uso). */
 export function warmUpOCR(): void {
   getWorker().catch(() => {});
+}
+
+/**
+ * Arquivos de que a leitura precisa sem internet. O motor tem variantes; escolhe a
+ * mesma que o Tesseract vai usar neste aparelho (mesmo teste de recursos).
+ */
+async function offlineFiles(): Promise<string[]> {
+  const variant = (await relaxedSimd()) ? 'relaxedsimd-lstm' : (await simd()) ? 'simd-lstm' : 'lstm';
+  return [`${base}ocr/worker.min.js`, `${base}ocr/core/tesseract-core-${variant}.wasm.js`, `${base}ocr/lang/por.traineddata.gz`];
+}
+
+/**
+ * Garante que o reconhecimento funcione sem internet: guarda no aparelho os arquivos
+ * do motor que este iPhone usa. Chamado ao abrir o app, quando a internet volta e
+ * quando o modo offline é ativado.
+ */
+export async function prepareOfflineOCR(): Promise<boolean> {
+  if (!('caches' in window) || !navigator.onLine) return offlineOCRReady();
+  try {
+    // Grava direto no cache que o service worker consulta primeiro (ver vite.config.ts,
+    // runtimeCaching "ocr-v1"). Assim funciona já na primeira visita, antes de o modo
+    // offline assumir o controle da página.
+    const cache = await caches.open(OCR_CACHE);
+    for (const path of await offlineFiles()) {
+      const url = new URL(path, location.href).href;
+      if (await caches.match(url)) continue;
+      const response = await fetch(url, { cache: 'no-cache' });
+      if (response.ok) await cache.put(url, response);
+    }
+  } catch { /* tenta de novo na próxima abertura ou quando a internet voltar */ }
+  return offlineOCRReady();
+}
+
+/** Verdadeiro quando todos os arquivos do motor já estão guardados no aparelho. */
+export async function offlineOCRReady(): Promise<boolean> {
+  try {
+    if (!('caches' in window)) return false;
+    const files = await offlineFiles();
+    const found = await Promise.all(files.map((url) => caches.match(new URL(url, location.href).href)));
+    return found.every(Boolean);
+  } catch {
+    return false;
+  }
 }
 
 function grayToCanvas(g: Gray): HTMLCanvasElement {

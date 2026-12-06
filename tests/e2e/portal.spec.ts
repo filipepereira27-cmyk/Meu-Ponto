@@ -188,6 +188,11 @@ test('fluxo completo do portal', async ({ page, context }) => {
     await page.waitForFunction(() => navigator.serviceWorker?.controller !== null, null, { timeout: 30_000 }).catch(() => {});
     await page.reload();
     await page.waitForFunction(() => !!navigator.serviceWorker?.controller);
+    // O usuário confere em Ajustes › Onde meus dados ficam.
+    await page.goto('./#/ajustes/armazenamento');
+    await expect(page.getByText('Pronta')).toBeVisible({ timeout: 60_000 });
+    await page.screenshot({ path: `${shots}/16-armazenamento.png` });
+    await page.goto('./');
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByText('tickets arquivados')).toBeVisible();

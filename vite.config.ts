@@ -39,6 +39,7 @@ export default defineConfig({
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
           handler: 'CacheFirst',
+          // O app também grava neste cache diretamente (src/services/ocr.ts): manter o nome igual.
           options: { cacheName: 'ocr-v1', expiration: { maxEntries: 10 } },
         }],
       },

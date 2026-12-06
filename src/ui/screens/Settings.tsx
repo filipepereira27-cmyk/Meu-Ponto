@@ -6,6 +6,7 @@ import { routeQuery } from '../router';
 import { ticketsCSV } from '../../core/workday';
 import { APP_VERSION, createBackup, restoreBackup } from '../../services/backup';
 import { storageEstimate } from '../../services/db';
+import { offlineOCRReady, prepareOfflineOCR } from '../../services/ocr';
 import { shareOrDownload, textFile } from '../../services/export';
 import { enrollLock, lockSupported, verifyOwner } from '../../services/lock';
 import { Confirm, Icon, LinkRow, Notice, Page, Section, Toggle, formatDateTime } from '../components';
@@ -293,7 +294,12 @@ function Stepper({ text, onMinus, onPlus, label }: { text: string; onMinus: () =
 export function StorageScreen() {
   const { tickets } = useStore();
   const [info, setInfo] = useState<{ usage?: number; quota?: number; persisted: boolean }>();
-  useEffect(() => { storageEstimate().then(setInfo); }, []);
+  const [ocrReady, setOcrReady] = useState<boolean>();
+  useEffect(() => {
+    storageEstimate().then(setInfo);
+    // Se ainda não estiver pronta e houver internet, baixa agora e atualiza o status.
+    offlineOCRReady().then((ok) => (ok ? setOcrReady(true) : prepareOfflineOCR().then(setOcrReady)));
+  }, []);
   const mb = (b?: number) => (b === undefined ? '—' : `${(b / 1_048_576).toFixed(1)} MB`);
   return (
     <Page title="Onde meus dados ficam" backTo="ajustes">
@@ -303,6 +309,15 @@ export function StorageScreen() {
         <div className="row"><span className="grow">Local</span>Somente neste aparelho, neste navegador</div>
         <div className="row"><span className="grow">Armazenamento persistente</span>{info?.persisted ? 'Sim' : 'Não confirmado'}</div>
         <div className="row"><span className="grow">Envio para a internet</span>Nunca automático</div>
+        <div className="row">
+          <span className="grow">Leitura de texto sem internet</span>
+          {ocrReady === undefined ? '…' : ocrReady ? <span className="tint-green">Pronta</span> : <span className="tint-orange">Ainda não baixada</span>}
+        </div>
+        {ocrReady === false && (
+          <button className="row link-row" onClick={async () => setOcrReady(await prepareOfflineOCR())}>
+            Baixar agora (precisa de internet, cerca de 6 MB)
+          </button>
+        )}
       </Section>
       <Notice tone="info">
         Os tickets ficam no armazenamento privado deste site, dentro do navegador (IndexedDB). O site não tem servidor de dados: nada é enviado. Isso também significa que <b>apagar os dados do site, desinstalar o app da Tela de Início ou trocar de aparelho apaga os tickets</b> — por isso faça backups. No iPhone, instale o portal na Tela de Início para que o Safari não apague os dados por falta de uso.

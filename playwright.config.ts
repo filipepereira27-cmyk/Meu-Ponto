@@ -1,7 +1,10 @@
 import { defineConfig } from '@playwright/test';
+import { existsSync } from 'node:fs';
 
-// Chromium já instalado no ambiente; em outra máquina, remova executablePath e rode `npx playwright install chromium`.
-const executablePath = process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+// Usa o Chromium pré-instalado no ambiente, se houver; senão, o do Playwright
+// (`npx playwright install chromium`). PW_CHROMIUM permite indicar outro.
+const candidates = [process.env.PW_CHROMIUM, '/opt/pw-browsers/chromium'].filter(Boolean) as string[];
+const executablePath = candidates.find((p) => existsSync(p));
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -20,7 +23,7 @@ export default defineConfig({
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
     acceptDownloads: true,
-    launchOptions: { executablePath },
+    launchOptions: executablePath ? { executablePath } : {},
     serviceWorkers: 'allow',
   },
   webServer: {
